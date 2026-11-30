@@ -1,0 +1,13 @@
+[project]
+name = "midi2ocarina"
+version = "0.1.0"
+description = "Play the ocarina in The Legend of Zelda: Ocarina of Time on Nintendo Switch 2 with a BLE MIDI keyboard"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "bleak>=3.1.0",
+    "nuxbt>=3.3.8",
+]
+
+[tool.uv]
+package = false
