@@ -709,10 +709,7 @@ def stop_nuxbt(nuxbt):
         nuxbt._on_exit()
 
 
-def run_session(screen, address, original):
-    screen.log(f"Changing Bluetooth address: {original} -> {address}")
-    screen.render()
-    set_controller_address(address)
+def run_session(screen, address):
     screen.address = address
     screen.log(f"Pro Controller address: {address}")
     screen.render()
@@ -734,6 +731,27 @@ def run_session(screen, address, original):
                 release_controller(nuxbt, controller)
     finally:
         stop_nuxbt(nuxbt)
+
+
+def restore_adapter(address, powered):
+    restored = True
+    try:
+        set_controller_address(address)
+        print(f"Restored Bluetooth adapter address: {address}", flush=True)
+    except (OSError, dbus.DBusException, subprocess.SubprocessError) as error:
+        print(
+            f"Could not restore Bluetooth adapter address {address}: {error}",
+            flush=True,
+        )
+        restored = False
+
+    try:
+        if bool(adapter_properties()["Powered"]) != powered:
+            set_adapter_power(powered)
+    except dbus.DBusException as error:
+        print(f"Could not restore Bluetooth adapter power state: {error}", flush=True)
+        restored = False
+    return restored
 
 
 def run_app():
@@ -770,35 +788,24 @@ def run_app():
         original = str(adapter["Address"]).upper()
         powered = bool(adapter["Powered"])
         address = new_controller_address(original)
+        restore_needed = False
         try:
             with term.fullscreen(), term.hidden_cursor(), term.cbreak(), term.keypad():
-                run_session(SessionScreen(term), address, original)
+                screen = SessionScreen(term)
+                screen.log(f"Changing Bluetooth address: {original} -> {address}")
+                screen.render()
+                # A failed or interrupted write may already have changed the chip.
+                restore_needed = True
+                set_controller_address(address)
+                run_session(screen, address)
         finally:
-            restoring = True
-            previous_sigint = signal.signal(signal.SIGINT, signal.SIG_IGN)
-            try:
-                # Even an interrupted or partially failed write can have
-                # changed the chip before the new address reached BlueZ.
-                set_controller_address(original)
-                print(f"Restored Bluetooth adapter address: {original}", flush=True)
-            except (OSError, dbus.DBusException, subprocess.SubprocessError) as error:
-                print(
-                    f"Could not restore Bluetooth adapter address {original}: {error}",
-                    flush=True,
-                )
-                restore_failed = True
-            else:
+            if restore_needed:
+                restoring = True
+                previous_sigint = signal.signal(signal.SIGINT, signal.SIG_IGN)
                 try:
-                    if bool(adapter_properties()["Powered"]) != powered:
-                        set_adapter_power(powered)
-                except dbus.DBusException as error:
-                    print(
-                        f"Address restored, but Bluetooth power state could not be restored: {error}",
-                        flush=True,
-                    )
-                    restore_failed = True
-            finally:
-                signal.signal(signal.SIGINT, previous_sigint)
+                    restore_failed = not restore_adapter(original, powered)
+                finally:
+                    signal.signal(signal.SIGINT, previous_sigint)
     except KeyboardInterrupt:
         pass
     except (OSError, dbus.DBusException, subprocess.SubprocessError) as error:

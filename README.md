@@ -18,6 +18,7 @@ Play the ocarina in *The Legend of Zelda: Ocarina of Time* for Nintendo Switch 2
 
 ```sh
 uv sync --locked --python /usr/bin/python3 --no-python-downloads
+sudo .venv/bin/nuxbt toggle
 sudo .venv/bin/python main.py
 ```
 
@@ -69,6 +70,7 @@ Starting the script changes the adapter address for the session and restarts Blu
 
 ```sh
 uv sync --locked --python /usr/bin/python3 --no-python-downloads
+sudo .venv/bin/nuxbt toggle
 sudo .venv/bin/python main.py
 ```
 
